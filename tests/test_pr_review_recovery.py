@@ -289,7 +289,9 @@ class FreshReviewTests(unittest.TestCase):
             '    fcntl.flock(handle, fcntl.LOCK_EX)\n'
             '    state = json.loads((root / "state.json").read_text())\n'
             '    state["pid"] = os.getpid()\n'
-            '    (root / "state.json").write_text(json.dumps(state))\n'
+            '    temporary = root / "state.tmp"\n'
+            '    temporary.write_text(json.dumps(state))\n'
+            '    temporary.replace(root / "state.json")\n'
             '    print("ready", flush=True)\n'
             '    time.sleep(30)\n')
         process = subprocess.Popen([sys.executable, str(script), 'run', '--pr', self.state['pr'],
