@@ -59,7 +59,7 @@ python3 <skill>/scripts/project_pr_monitor.py --session <stable-session-id> --pr
 
 A Codex worker passes `--thread <task-uuid>` instead of `--session`; an Antigravity session passes `--runtime antigravity --session <stable-session-id>`. The runner's status (`review_pr.py status --pr owner/repo#123`) names its `state_directory`. For a PR registered before this version, omit `--state-dir`.
 
-`open` and `start` run the review-exemption check themselves. A `review-exempt` receipt means the repository's `.shared-config` exemption or a coordinator/human-applied `ci-skip-approved` label covers the PR: no reviewer starts, a standalone `project_pr_monitor.py` listener follows the PR (start the receipt's `monitor_command` through the `Monitor` tool), and you merge with `delivery.py pin-merge` under the applicable declared-exemption or coordinator approval checks; the listener then releases the slot. For labeled mechanical source changes, use the Implement [coordinator-approved path](../implement/references/delivery.md#coordinator-approved-mechanical-changes-and-pending-ci): label before `start`, explicit `--allow-pending-ci` at merge, no failed checks or branch-protection bypass, then `complete`/release. The script never adds the label. See also the [declared exemptions](../implement/references/delivery.md#declared-review-exemptions).
+`open` and `start` run the review-exemption check themselves. On a `review-exempt` receipt no reviewer starts: start the receipt's `monitor_command` through the `Monitor` tool, merge under Implement's [review exemptions](../implement/references/review-exemptions.md), and the standalone `project_pr_monitor.py` listener then releases the slot.
 
 ## Take over a stopped PR
 
@@ -71,7 +71,7 @@ python3 <implement>/scripts/delivery.py start --runtime codex --session <new-tas
   --max-rounds 3 --takeover
 ```
 
-It is refused while the old runner's lock is held or its runner or review-worker PID is alive, and a different session or slot without `--takeover` is still refused. Takeover keeps the ledger's history, review rounds, findings and approved fingerprint, records itself under `takeovers`, binds the PR to the new slot and restarts the runner. It does not release the old slot or delete any state; report an old slot that is still held to the coordinator. The same entry moves a PR opened with `--checkout <slot>` by a version before 0.9.16 onto `--slot`, so its slot is released instead of disposed.
+Implement's [takeover rules](../implement/references/delivery.md#take-over-a-pr) say when it is refused and what it keeps. It binds the PR to the new slot but does not release the old one; report an old slot that is still held to the coordinator.
 
 ## Pool administration
 
