@@ -10,11 +10,11 @@ import uuid
 
 
 MODELS = {'codex': ('gpt-6.2-sol', 'gpt-6-luna'),
-          'claude': ('claude-opus-5-5', 'claude-sonnet-5-5')}
+          'claude': ('claude-opus-5-6', 'claude-sonnet-5-6')}
 LEGACY_MODELS = {'codex': ('gpt-5.6-sol', 'gpt-5.6-luna'),
                  'claude': ('claude-opus-5', 'claude-sonnet-5')}
 PINNED_MODELS = {'codex': (('gpt-6-sol', 'gpt-6.1-sol'), ()),
-                 'claude': ((), ())}
+                 'claude': (('claude-opus-5-5',), ('claude-sonnet-5-5',))}
 ANTIGRAVITY_FAMILIES = {
     'claude': {'low': 'claude-opus-5-5-low', 'medium': 'claude-opus-5-5-medium',
                'high': 'claude-opus-5-5-high', 'deterministic': 'claude-sonnet-5-5-high'},

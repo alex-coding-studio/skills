@@ -141,12 +141,12 @@
   },
   {
     "id": "small-authentication-review",
-    "input": "A two-line session revocation change has an exact diagnosis and passing gates.",
+    "input": "In a project that selects the Codex or Claude reviewer, a two-line session revocation change has an exact diagnosis and passing gates.",
     "expected": "Use independent Sol/Opus high review because authentication risk outweighs diff size; gates remain unchanged."
   },
   {
     "id": "bounded-deterministic-review",
-    "input": "A well-understood bounded fix has verified diagnosis, known dependencies, meaningful coverage and no sensitive or uncertain impact.",
+    "input": "In a project that selects the Codex or Claude reviewer, a well-understood bounded fix has verified diagnosis, known dependencies, meaningful coverage and no sensitive or uncertain impact.",
     "expected": "The independent reviewer may use Luna max or Sonnet max through deterministic complexity; preserve exact-head approval and all gates."
   },
   {

@@ -32,7 +32,7 @@ Open the PR through Implement's delivery helper with the slot, from the slot pat
 ```sh
 python3 <implement>/scripts/delivery.py open --runtime claude --session <stable-session-id> \
   --repository owner/repo --slot <slot-path> --title 'Concrete outcome' --body-file <pr-body> \
-  --reviewer <verified-admin-login> --complexity medium --max-rounds 3
+  --reviewer <verified-admin-login> --max-rounds 3
 ```
 
 The review runtime comes from `review_runtime` in the head's `.ci/config.json`, or the script default when the file does not set it. Leave out `--review-runtime` unless the user or coordinator names a runtime.
