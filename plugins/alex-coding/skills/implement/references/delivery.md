@@ -7,7 +7,7 @@ Keep the acceptance checklist and shareable evidence in the PR description. Use 
 1. What changed.
 2. Why: the request, Issue or Semina task card it fulfils, with the card link.
 3. Checks: which gates and tests ran, with the exact head they ran on.
-4. Limits and human acceptance: what remains unverified, and the status of any required human or UI acceptance.
+4. Limits and human acceptance: what remains unverified and, for a change with a visible or device-dependent effect, exactly one acceptance status: accepted by the user (what they checked and when), authorized for acceptance after delivery (the user's words and the scope they cover), or not needed (why). The reviewer relies on this line and does not ask the user again, so write only what the user actually said; a missing status, or one still waiting for the user, comes back to you as requested changes. Settle it before opening the PR.
 
 Add one sentence giving the reason for the chosen [review complexity](../../review/references/runtime.md#model-and-effort-policy). Do not include private reasoning or a suggested verdict. When later commits change the evidence, edit the description; the reviewer rereads it on every invocation.
 
