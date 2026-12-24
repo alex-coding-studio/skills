@@ -24,6 +24,7 @@ VERSION_FILES = {'.yml', '.yaml', '.xcconfig', '.toml', '.pbxproj'}
 VERSION_LINE = re.compile(r'\s*"?(MARKETING_VERSION|CURRENT_PROJECT_VERSION|exactVersion|revision|version)"?'
                           r'\s*[:=]\s*"?[\w.+-]+"?[,;]?\s*')
 PENDING_CI_LABEL = 'ci-skip-approved'
+ACCEPTANCE_LABEL = 'skip-acceptance'
 
 
 def invoke(arguments, cwd=None, input=None):
@@ -111,6 +112,10 @@ def start(args):
         raise ValueError('start requires a checkout or pool slot and an independent reviewer')
     if args.acceptance_file and not args.acceptance_file.read_text().strip():
         raise ValueError('acceptance must be nonempty')
+    if args.skip_acceptance:
+        repository, number = review.remote.shared.parse_target(args.pr)
+        invoke([*review.remote.shared.gh_command('bot'), 'api', '-X', 'POST',
+                f'repos/{repository}/issues/{number}/labels', '-f', f'labels[]={ACCEPTANCE_LABEL}'])
     exemption = pin_check(args)
     reviewed = review.state_root(review.remote.shared.canonical(args.pr)) / 'state.json'
     separate = reviewed.exists() and not json.loads(reviewed.read_text()).get('author_delivery')
@@ -405,6 +410,8 @@ def parser():
     result.add_argument('--session-remote')
     result.add_argument('--takeover', action='store_true',
                         help='Rebind the PR to this session and checkout or slot after its previous runner stopped')
+    result.add_argument('--skip-acceptance', action='store_true',
+                        help=f'Add the {ACCEPTANCE_LABEL} label: the user accepted the UI or authorized acceptance after delivery')
     result.add_argument('--review-runtime', choices=['codex', 'claude', 'antigravity'])
     result.add_argument('--review-model')
     result.add_argument('--expected-head')
