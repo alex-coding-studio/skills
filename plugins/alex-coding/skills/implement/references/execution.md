@@ -32,6 +32,4 @@ Use declared lint/test/build entry points, respecting directory allowlists and p
 
 Temporary local shared-package overrides are development tools, not portable delivery artifacts. Respect project policy for dependency publication and pinning. Do not infer that repository-owned local packages are invalid.
 
-Keep directly needed dependency changes with the feature, fix or removal. Commit the matching manifest and lockfile changes, update affected versioned engineering documentation in the same PR, and disclose each addition, removal, replacement or version change in its description. Apply the repository’s declared context and authorization rules to durable knowledge updates at the applicable delivery point. Standalone dependency and other technical foundation updates belong to Setup. Other manifest fields follow their actual product or technical meaning.
-
-A PR description follows the [delivery template](delivery.md): what changed, why, which checks actually ran on which exact head, and the limits and human acceptance status. Test totals describe execution scope, not test value or acceptance completeness. Never promote intended checks, cached historical reports or card prose into a current passing result.
+Test totals in the PR description describe execution scope, not test value or acceptance completeness. Never promote intended checks, cached historical reports or card prose into a current passing result.
