@@ -21,6 +21,8 @@ Exit status 3 with `"status": "busy"` means every slot is held. Do not create an
 
 `acquire` refuses a slot with uncommitted changes or untracked files left by an earlier task. Report the paths to the coordinator instead of deleting someone else's files.
 
+Continue only when the JSON says the slot was acquired. Run `acquire` as its own command and read its result; never chain a checkout, reset or clean after it, because after a refusal those commands run in a slot that another task holds.
+
 `acquire` and `release` stop build and test processes still running for that slot (command lines naming the slot path or its `ios.derivedDataPath`, such as `xcodebuild`, `swift-frontend` or the test watchdog, plus their children). Builds started from the Xcode app are left alone. The JSON lists what was stopped under `stopped_processes`.
 
 ## Open the PR and start its runner
@@ -33,7 +35,7 @@ python3 <implement>/scripts/delivery.py open --runtime claude --session <stable-
   --reviewer <verified-admin-login> --complexity medium --max-rounds 3
 ```
 
-The review runtime comes from `review_runtime` in the head's `.ci/config.json`; pass `--review-runtime` only for a repository without it.
+The review runtime comes from `review_runtime` in the head's `.ci/config.json`, or the script default when the file does not set it. Leave out `--review-runtime` unless the user or coordinator names a runtime.
 
 A Codex worker uses `--runtime codex --session <existing-task-uuid>` with the same `--slot`. Its runner is detached and delivers the current PR state to the task through the native Codex queue (or `--session-remote` when the host supplies one), without acknowledgement. An Antigravity session uses `--runtime antigravity --session <stable-session-id>` with the same `--slot`: its detached runner writes state deliveries to the local outbox and returns `wait_command` to run in the background.
 
@@ -66,7 +68,7 @@ When a PR's runner has stopped and its old session cannot continue, the new owne
 ```sh
 python3 <implement>/scripts/delivery.py start --runtime codex --session <new-task-uuid> \
   --pr owner/repo#123 --slot <slot-path> --reviewer <verified-admin-login> \
-  --max-rounds 3 --review-runtime codex --takeover
+  --max-rounds 3 --takeover
 ```
 
 It is refused while the old runner's lock is held or its runner or review-worker PID is alive, and a different session or slot without `--takeover` is still refused. Takeover keeps the ledger's history, review rounds, findings and approved fingerprint, records itself under `takeovers`, binds the PR to the new slot and restarts the runner. It does not release the old slot or delete any state; report an old slot that is still held to the coordinator. The same entry moves a PR opened with `--checkout <slot>` by a version before 0.9.16 onto `--slot`, so its slot is released instead of disposed.
