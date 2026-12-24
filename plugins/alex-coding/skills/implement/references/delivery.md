@@ -9,15 +9,14 @@ Keep the acceptance checklist and shareable evidence in the PR description. Use 
 3. Checks: which gates and tests ran, with the exact head they ran on.
 4. Limits and human acceptance: what remains unverified, and the status of any required human or UI acceptance.
 
-Add one sentence giving the reason for the chosen [review complexity](../../review/references/runtime.md#model-and-effort-policy). Do not include private reasoning or a suggested verdict. When later commits change the evidence, edit the description; the reviewer rereads it on every invocation.
+Do not include private reasoning or a suggested verdict. When later commits change the evidence, edit the description; the reviewer rereads it on every invocation.
 
 After committed, pushed changes, passing unchanged repository gates (in a CI project, CI runs them after the PR opens: do not run local tests or polish the description first, and add results to the description afterwards) and, for UI work, either the user's UI acceptance or their batch authorization to accept after delivery (opening the PR needs no separate approval):
 
 ```sh
 python3 <implement>/scripts/delivery.py open --runtime codex --session <existing-task-uuid> \
   --repository owner/repo --checkout <owned-checkout> --title 'Concrete outcome' \
-  --body-file <pr-body> --reviewer <verified-admin-login> \
-  --complexity medium --max-rounds 3
+  --body-file <pr-body> --reviewer <verified-admin-login> --max-rounds 3
 ```
 
 For a change with a visible or device-dependent effect, pass `--skip-acceptance` once the user has accepted it or authorized acceptance after delivery; it adds the `skip-acceptance` label before the reviewer starts, so the reviewer checks the code alone. Never pass it without the user's word. On an open PR, repeat `start` with it, then reply on the PR.
