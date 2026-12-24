@@ -413,6 +413,22 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(args.pr, 'owner/repo#1')
             self.assertFalse(any('create' in call.args[0] for call in invoke.call_args_list))
 
+    def test_skip_acceptance_labels_the_pr_before_the_reviewer_starts(self):
+        base = ['start', '--runtime', 'codex', '--session', 'existing', '--pr', 'owner/repo#1',
+                '--checkout', '/checkout', '--reviewer', 'reviewer']
+        for flags, labelled in ([], False), (['--skip-acceptance'], True):
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(delivery, 'monitor_root', return_value=Path(directory)), \
+                    patch.object(delivery.review, 'state_root', return_value=Path(directory)), \
+                    patch.object(delivery.review.remote.shared, 'gh_command', return_value=['gh_as', 'bot']), \
+                    patch.object(delivery, 'pin_check', return_value={'status': 'review-required'}), \
+                    patch.object(delivery, 'invoke', return_value={'active': True}) as invoke:
+                delivery.start(delivery.parser().parse_args(base + flags))
+            commands = [' '.join(map(str, call.args[0])) for call in invoke.call_args_list]
+            self.assertIn('review_pr.py start', commands[-1])
+            self.assertEqual(['labels[]=skip-acceptance' in command for command in commands[:-1]],
+                             [True] if labelled else [])
+
     def test_antigravity_reviewed_start_forwards_explicit_review_runtime_and_model(self):
         with tempfile.TemporaryDirectory() as directory:
             args = delivery.parser().parse_args(['start', '--runtime', 'antigravity', '--session', 'conv-1',

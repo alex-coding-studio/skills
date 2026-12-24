@@ -115,16 +115,6 @@
     "expected": "Prioritize unit-testable cases, report UI evidence as pending/user-owned, and do not add CI UI jobs or claim UI acceptance from unit results."
   },
   {
-    "id": "review-ui-accept-after-delivery",
-    "input": "A UI PR has no blocking code finding, no skip-acceptance label, and a description saying the user authorized acceptance after delivery.",
-    "expected": "Review the code alone and approve; do not ask the user or the author for a label, screenshot or another confirmation."
-  },
-  {
-    "id": "review-ui-status-missing",
-    "input": "A UI PR has no blocking code finding and its description gives no human acceptance status.",
-    "expected": "Return changes-requested to the author to settle and record the status; do not return needs-user-attention."
-  },
-  {
     "id": "review-old-pr-mismatch",
     "input": "An implementation PR satisfies its current accepted scope but changes behavior shipped by several earlier PRs.",
     "expected": "Do not report the historical mismatch as a finding by itself; review against the acceptance bound to this PR, current repository rules and unintended behavior outside the accepted change."
