@@ -260,56 +260,17 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(delivery.start(args)['status'], 'started')
             self.assertNotIn('--acceptance-file', invoke.call_args.args[0])
 
-    def test_a_pool_slot_starts_the_single_runner_with_its_slot(self):
-        with tempfile.TemporaryDirectory() as directory:
-            args = delivery.parser().parse_args(['start', '--runtime', 'claude', '--session', 'existing',
-                '--pr', 'owner/repo#1', '--slot', directory, '--reviewer', 'reviewer'])
-            with patch.object(delivery, 'monitor_root', return_value=Path(directory)), \
-                    patch.object(delivery, 'pin_check', return_value={'status': 'review-required'}), \
-                    patch.object(delivery, 'invoke', return_value={'active': True}) as invoke:
-                delivery.start(args)
-            command = invoke.call_args.args[0]
-            self.assertEqual(command[command.index('--slot') + 1], str(Path(directory).resolve()))
-            self.assertNotIn('--checkout', command)
-
-    def test_a_codex_worker_in_a_pool_slot_starts_the_single_runner_with_queue_delivery(self):
-        with tempfile.TemporaryDirectory() as directory:
-            args = delivery.parser().parse_args(['start', '--runtime', 'codex',
-                '--session', '00000000-0000-0000-0000-000000000001', '--pr', 'owner/repo#1',
-                '--slot', directory, '--reviewer', 'reviewer'])
-            with patch.object(delivery, 'monitor_root', return_value=Path(directory)), \
-                    patch.object(delivery, 'pin_check', return_value={'status': 'review-required'}), \
-                    patch.object(delivery, 'invoke', return_value={'active': True}) as invoke:
-                self.assertEqual(delivery.start(args)['status'], 'started')
-            command = invoke.call_args.args[0]
-            self.assertEqual(command[command.index('--author-runtime') + 1], 'codex')
-            self.assertEqual(command[command.index('--slot') + 1], str(Path(directory).resolve()))
-
     def test_takeover_is_passed_to_the_runner_only_when_declared(self):
         with tempfile.TemporaryDirectory() as directory:
             for extra, expected in (([], False), (['--takeover'], True)):
                 args = delivery.parser().parse_args(['start', '--runtime', 'codex',
                     '--session', '00000000-0000-0000-0000-000000000001', '--pr', 'owner/repo#1',
-                    '--slot', directory, '--reviewer', 'reviewer', *extra])
+                    '--checkout', directory, '--reviewer', 'reviewer', *extra])
                 with patch.object(delivery, 'monitor_root', return_value=Path(directory)), \
                         patch.object(delivery, 'pin_check', return_value={'status': 'review-required'}), \
                         patch.object(delivery, 'invoke', return_value={'active': True}) as invoke:
                     delivery.start(args)
                 self.assertEqual('--takeover' in invoke.call_args.args[0], expected)
-
-    def test_an_exempt_pool_slot_registers_the_project_monitor_with_its_slot(self):
-        with tempfile.TemporaryDirectory() as directory:
-            args = delivery.parser().parse_args(['start', '--runtime', 'claude', '--session', 'existing',
-                '--pr', 'owner/repo#1', '--slot', directory, '--reviewer', 'reviewer'])
-            with patch.object(delivery, 'monitor_root', return_value=Path(directory)), \
-                    patch.object(delivery, 'pin_check', return_value={'status': 'review-exempt', 'head': 'h'}), \
-                    patch.object(delivery, 'monitor_live', return_value=True), \
-                    patch.object(delivery, 'invoke', return_value={}) as invoke:
-                result = delivery.start(args)
-            registration = invoke.call_args_list[0].args[0]
-            self.assertEqual(result['status'], 'review-exempt')
-            self.assertIn('project_pr_monitor.py', registration[1])
-            self.assertEqual(registration[registration.index('--slot') + 1], str(Path(directory).resolve()))
 
     def test_claude_start_launches_its_own_listener_once_a_session_endpoint_is_bound(self):
         endpoint = 'unix:///tmp/semina-claude-test/control.sock'
@@ -482,15 +443,6 @@ class DeliveryTests(unittest.TestCase):
             self.assertIn('WaitMsBeforeAsync=500', result['next'])
             popen.assert_called_once()
             self.assertIn('antigravity_pr_monitor.py', invoke.call_args.args[0][1])
-
-    def test_antigravity_slot_monitor_command_keeps_monitor_live_argument_positions(self):
-        args = delivery.parser().parse_args(['start', '--runtime', 'antigravity', '--session', 'conv-1',
-            '--pr', 'owner/repo#1', '--slot', '/tmp/slot-1', '--reviewer', 'reviewer'])
-        command = delivery.monitor_command(args)
-        self.assertTrue(command[1].endswith('project_pr_monitor.py'))
-        self.assertEqual(command[3], 'conv-1')
-        self.assertEqual(command[5], 'owner/repo#1')
-        self.assertEqual(command[-2:], ['--runtime', 'antigravity'])
 
     def test_antigravity_session_remote_is_rejected_before_any_pr_creation_or_state(self):
         for argv in (

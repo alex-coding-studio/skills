@@ -54,16 +54,11 @@ def monitor_root(args):
         identity = args.session
         base = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude')
         slug = review.remote.shared.readable_slug(name)
-    return (base / ('state/project-pr-monitor' if args.slot else 'state/author-pr-monitor') / identity / slug).resolve()
+    return (base / 'state/author-pr-monitor' / identity / slug).resolve()
 
 
 def monitor_command(args):
     name = review.remote.shared.canonical(args.pr)
-    if args.slot:
-        script = PLUGIN / 'skills/project-monitor/scripts/project_pr_monitor.py'
-        command = [sys.executable, str(script), '--thread' if args.runtime == 'codex' else '--session',
-                   args.session, '--pr', name]
-        return command + (['--runtime', 'antigravity'] if args.runtime == 'antigravity' else [])
     script = PLUGIN / f'skills/monitor/scripts/{args.runtime}_pr_monitor.py'
     return [sys.executable, str(script), '--thread' if args.runtime == 'codex' else '--session',
             args.session, '--pr', name]
@@ -108,8 +103,8 @@ def review_command(args):
 def start(args):
     if args.runtime == 'antigravity' and args.session_remote:
         raise ValueError('--session-remote is not supported for antigravity author delivery')
-    if not (args.checkout or args.slot) or not args.reviewer:
-        raise ValueError('start requires a checkout or pool slot and an independent reviewer')
+    if not args.checkout or not args.reviewer:
+        raise ValueError('start requires a checkout and an independent reviewer')
     if args.acceptance_file and not args.acceptance_file.read_text().strip():
         raise ValueError('acceptance must be nonempty')
     if args.skip_acceptance:
@@ -126,9 +121,9 @@ def start(args):
         if args.takeover:
             raise ValueError('takeover applies to PRs followed by the single runner, not a standalone Monitor')
         return start_monitor(args, exemption)
-    arguments = review_command(args) + ['--author-runtime', args.runtime, '--author-session', args.session]
+    arguments = review_command(args) + ['--author-runtime', args.runtime, '--author-session', args.session,
+                                         '--checkout', str(args.checkout.resolve())]
     arguments += ['--takeover'] if args.takeover else []
-    arguments += ['--slot', str(args.slot.resolve())] if args.slot else ['--checkout', str(args.checkout.resolve())]
     if args.session_remote:
         arguments += ['--session-remote', args.session_remote]
     result = invoke(arguments)
@@ -152,8 +147,7 @@ def start_monitor(args, exemption):
     root = monitor_root(args)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     with review.lock(root, 'launch.lock'):
-        registration = command + (['register', '--slot', str(args.slot.resolve())] if args.slot
-                                  else ['register', '--checkout', str(args.checkout.resolve())])
+        registration = command + ['register', '--checkout', str(args.checkout.resolve())]
         if args.session_remote:
             existing = json.loads((root / 'state.json').read_text()) if (root / 'state.json').exists() else {}
             bound = (existing.get('target') or {}).get('session_remote')
@@ -203,7 +197,6 @@ def start_monitor(args, exemption):
 def open_pr(args):
     if args.runtime == 'antigravity' and args.session_remote:
         raise ValueError('--session-remote is not supported for antigravity author delivery')
-    args.checkout = args.checkout or args.slot
     if not all([args.repository, args.checkout, args.title, args.body_file, args.reviewer]):
         raise ValueError('open requires repository, checkout, title, body file and reviewer')
     repository, _ = review.remote.shared.parse_target(args.repository + '#1')
@@ -402,14 +395,13 @@ def parser():
     result.add_argument('--title')
     result.add_argument('--body-file', type=Path)
     result.add_argument('--checkout', type=Path)
-    result.add_argument('--slot', type=Path)
     result.add_argument('--acceptance-file', type=Path)
     result.add_argument('--reviewer')
     result.add_argument('--complexity', choices=['deterministic', 'low', 'medium', 'high'])
     result.add_argument('--max-rounds', type=int, default=3)
     result.add_argument('--session-remote')
     result.add_argument('--takeover', action='store_true',
-                        help='Rebind the PR to this session and checkout or slot after its previous runner stopped')
+                        help='Rebind the PR to this session and checkout after its previous runner stopped')
     result.add_argument('--skip-acceptance', action='store_true',
                         help=f'Add the {ACCEPTANCE_LABEL} label: the user accepted the UI or authorized acceptance after delivery')
     result.add_argument('--review-runtime', choices=['codex', 'claude', 'antigravity'])
@@ -428,7 +420,6 @@ def main():
             raise ValueError('--allow-pending-ci is only available for pin-merge')
         if args.runtime == 'antigravity' and args.session_remote:
             raise ValueError('--session-remote is not supported for antigravity author delivery')
-        review.refuse_slot_checkout(args.checkout)
         if args.action != 'open' and not args.pr:
             raise ValueError(f'{args.action} requires the exact PR')
         if args.action in {'open', 'start'} and not (args.runtime and args.session):

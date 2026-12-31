@@ -628,8 +628,7 @@ def note(root, message):
 
 def awaiting_cleanup(store, current):
     target = current['target']
-    return (target['terminal'] == 'merged' or (target['terminal'] == 'closed' and target.get('pool_slot'))) \
-        and target.get('cleanup_result') is None and store.runtime.may_clean(target)
+    return target['terminal'] == 'merged' and target.get('cleanup_result') is None and store.runtime.may_clean(target)
 
 
 def needs_snapshot(store, current):
