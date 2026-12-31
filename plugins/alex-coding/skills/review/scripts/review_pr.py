@@ -17,12 +17,9 @@ import uuid
 import pr_review_github as remote
 import pr_review_runtime as runtime
 import pr_review_state as core
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'project-monitor/scripts'))
-import worktree_pool
 
 
 MONITOR = Path(__file__).resolve().parents[2] / 'monitor/scripts'
-PROJECT = Path(__file__).resolve().parents[2] / 'project-monitor/scripts/project_pr_monitor.py'
 CHECKOUT_RETENTION_DAYS = 7
 DEFAULT_RUNTIME = 'antigravity'
 DEFAULT_FALLBACK_MODEL = 'gemini-4-hydrogen-high'
@@ -47,13 +44,8 @@ def configured_runtime(pr):
     return configured_review(pr)[0]
 
 
-def refuse_slot_checkout(checkout):
-    if checkout and worktree_pool.is_slot(checkout):
-        raise ValueError(f'{Path(checkout).resolve()} 该路径是池化槽位，请改用 --slot <path>')
-
-
 def author_script(author):
-    return PROJECT if author.get('slot') else MONITOR / f"{author['runtime']}_pr_monitor.py"
+    return MONITOR / f"{author['runtime']}_pr_monitor.py"
 
 
 def author_adapter(author):
@@ -70,7 +62,7 @@ def author_owner(author):
         base = Path(os.environ.get('ANTIGRAVITY_HOME') or Path.home() / '.gemini/antigravity')
     else:
         base = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude')
-    return base / ('state/project-pr-monitor' if author.get('slot') else 'state/author-pr-monitor') / author['session']
+    return base / 'state/author-pr-monitor' / author['session']
 
 
 def author_store(root, state):
@@ -82,11 +74,6 @@ def author_store(root, state):
         delivery = 'outbox'
     else:
         delivery = 'session' if author.get('remote') else 'queued' if author['runtime'] == 'codex' else 'stdout'
-    if author.get('slot'):
-        runtime_adapter = module.slot_runtime(author['runtime'], author['session'], script, delivery,
-                                              author.get('remote'), author.get('executable'),
-                                              outbox_root=outbox_root)
-        return module.ProjectStore(outbox_root, author['session'], state['pr'], runtime_adapter), module
     if author['runtime'] == 'codex':
         runtime_adapter = module.Runtime(author['session'], script, author.get('executable'), delivery, author.get('remote'))
     elif author['runtime'] == 'antigravity':
@@ -138,11 +125,10 @@ def attach_author(args, root, state):
     if args.author_runtime == 'antigravity' and args.session_remote:
         raise ValueError('--session-remote is not supported for antigravity author delivery')
     author = {'runtime': args.author_runtime, 'session': session, 'remote': args.session_remote,
-              'slot': str(args.slot.resolve()) if args.slot else None}
-    author['checkout'] = str(args.checkout.resolve()) if args.checkout and not author['slot'] else None
+              'checkout': str(args.checkout.resolve()) if args.checkout else None}
     existing = state.get('author_delivery')
     if existing:
-        if (all(existing.get(key) == author[key] for key in ('runtime', 'session', 'remote', 'slot'))
+        if (all(existing.get(key) == author[key] for key in ('runtime', 'session', 'remote'))
                 and registered_checkout(root, existing) in (None, author['checkout'])):
             return
         if not getattr(args, 'takeover', False):
@@ -161,9 +147,9 @@ def attach_author(args, root, state):
         if author['remote'] and '--remote' not in capability.stdout:
             raise ValueError('this Codex executable does not support session queue --remote')
     if existing:
-        return take_over(args, root, state, author)
+        return take_over(root, state, author)
     store, module = author_store(root, {**state, 'author_delivery': author})
-    bind_author(store, module, author, args)
+    bind_author(store, module, author)
     state['author_delivery'] = author
     save(root, state)
 
@@ -175,14 +161,10 @@ def registered_checkout(root, author):
     return (json.loads(ledger.read_text()).get('target') or {}).get('checkout') if ledger.exists() else None
 
 
-def bind_author(store, module, author, args):
-    if author['slot']:
-        store.register_slot(args.slot)
-    else:
-        store.register(checkout=str(args.checkout.resolve()) if args.checkout else None)
+def bind_author(store, module, author):
+    store.register(checkout=author['checkout'])
     if author['remote']:
-        adapter = (module.codex if author['runtime'] == 'codex' else module.claude) if author['slot'] else module
-        adapter.bind_session_route(store, author_owner(author), author['remote'])
+        module.bind_session_route(store, author_owner(author), author['remote'])
 
 
 def alive(pid):
@@ -197,14 +179,14 @@ def alive(pid):
     return True
 
 
-def take_over(args, root, state, author):
+def take_over(root, state, author):
     previous = state['author_delivery']
     old_store, _ = author_store(root, state)
     store, module = author_store(root, {**state, 'author_delivery': author})
     record = {'at': time.time(), 'previous_pid': state.get('pid'),
-              'from': {key: previous.get(key) for key in ('runtime', 'session', 'remote', 'slot')}
+              'from': {key: previous.get(key) for key in ('runtime', 'session', 'remote')}
               | {'checkout': registered_checkout(root, previous)},
-              'to': {key: author[key] for key in ('runtime', 'session', 'remote', 'slot', 'checkout')}}
+              'to': {key: author[key] for key in ('runtime', 'session', 'remote', 'checkout')}}
     ledger = old_store.read()
     original = (store.root / 'state.json').read_text()
     for key in old_store.runtime.state_keys:
@@ -213,14 +195,14 @@ def take_over(args, root, state, author):
     ledger.update({owner_key: author['session'], target_key: store.name, 'batch': None})
     ledger.pop('attempt', None)
     target = old_store.require(ledger)
-    for key in ('checkout', 'cleanup', 'pool_slot', 'session_remote', 'foreground_cleanup', 'codex_executable'):
+    for key in ('checkout', 'cleanup', 'session_remote', 'foreground_cleanup', 'codex_executable'):
         target.pop(key, None)
     target['takeovers'] = target.get('takeovers', []) + [record]
     with (store.root / 'state.lock').open('a') as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         store.persist(ledger)
     try:
-        bind_author(store, module, author, args)
+        bind_author(store, module, author)
     except BaseException:
         with (store.root / 'state.lock').open('a') as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
@@ -289,7 +271,7 @@ def local_object_store(repository, state=None):
     """Object directory of a local clone of `repository`, so a review fetch only downloads the PR delta."""
     author = (state or {}).get('author_delivery') or {}
     name = repository.split('/')[-1]
-    candidates = [author.get('slot'), author.get('checkout')]
+    candidates = [author.get('checkout')]
     for base in LOCAL_REPOSITORY_ROOTS:
         candidates += matching_directories(base, name)
     seen = set()
@@ -808,18 +790,13 @@ def main():
     parser.add_argument('--author-runtime', choices=['codex', 'claude', 'antigravity'])
     parser.add_argument('--author-session')
     parser.add_argument('--checkout', type=Path)
-    parser.add_argument('--slot', type=Path)
     parser.add_argument('--session-remote')
     parser.add_argument('--takeover', action='store_true',
-                        help='Rebind this PR to a new author session and checkout or slot after its previous runner stopped')
+                        help='Rebind this PR to a new author session and checkout after its previous runner stopped')
     parser.add_argument('--codex', default='codex')
     args = parser.parse_args()
     if args.author_runtime == 'antigravity' and args.session_remote:
         parser.error('--session-remote is not supported for antigravity author delivery')
-    try:
-        refuse_slot_checkout(args.checkout)
-    except ValueError as error:
-        parser.error(str(error))
     pr = remote.shared.canonical(args.pr)
     root = state_root(pr, args.state_base)
     if args.interval < 10 or args.worker_timeout < 1 or args.max_rounds < 1 or args.additional_rounds < 0:

@@ -15,7 +15,6 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'plugins/alex-coding/skills/monitor/scripts'
-PROJECT_SCRIPTS = ROOT / 'plugins/alex-coding/skills/project-monitor/scripts'
 
 
 def load(name, directory=SCRIPTS):
@@ -28,7 +27,6 @@ def load(name, directory=SCRIPTS):
 antigravity = load('antigravity_pr_monitor')
 reply = load('antigravity_reply')
 cleanup = load('postmerge_cleanup')
-project_monitor = load('project_pr_monitor', PROJECT_SCRIPTS)
 SESSION = 'a08f0871-e684-4b6f-bda5-d2e95d5f9f76'
 PR = 'owner/repo#42'
 
@@ -408,19 +406,6 @@ class AntigravityReplyTests(unittest.TestCase):
         ]):
             with self.assertRaises(ValueError):
                 reply.reply('owner/repo', 42, 'bot', 'hello', inline_comment=5)
-
-
-class AntigravitySlotRuntimeTests(unittest.TestCase):
-    def test_project_monitor_slot_runtime_delivers_to_outbox_and_carries_antigravity_flags(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            rt = project_monitor.slot_runtime('antigravity', SESSION, project_monitor.__file__, outbox_root=root)
-            self.assertEqual(rt.delivery_name, 'outbox')
-            self.assertEqual(rt.identity_arguments, ['--runtime', 'antigravity', '--session', SESSION])
-            self.assertTrue(rt.may_clean({}))
-            self.assertFalse(rt.foreground_cleanup)
-            self.assertTrue(rt.deliver('slot feedback'))
-            self.assertEqual(antigravity.read_outbox(root)[0]['text'], 'slot feedback')
 
 
 if __name__ == '__main__':
